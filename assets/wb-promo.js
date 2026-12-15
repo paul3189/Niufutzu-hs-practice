@@ -2,7 +2,8 @@
  * 只在高中外站（精簡版 Niufutzu-hs-math、練習本 Niufutzu-hs-practice）由 build-mini.ps1／build-practice.ps1 加進頁面；
  * 錯題本裡的講義鏡像不會有這支。
  * 從錯題本連過來的人（wb-back.js 記的 sessionStorage wb.back）不顯示；按 × 收起後，這個分頁裡換頁都不再顯示。
- * 連結帶 ?from=hs_site，錯題本那邊可以看出是從高中外站來的。 */
+ * 連結帶 ?from=hs_site，錯題本那邊可以看出是從高中外站來的。
+ * 2026-12-15 T-261214-hs1：照老師 11-25 裁定改「段考模擬卷」；「去看看 →」加 nowrap（照國中版，360px 以下箭頭不掉行）。 */
 (function () {
   "use strict";
   var URL = "https://wrongbook.niufutzu.com/?from=hs_site", KEY = "wb.promo.x";
@@ -20,7 +21,7 @@
     var a = document.createElement("a");
     a.href = URL;
     a.setAttribute("style", "color:#fff;text-decoration:none;flex:1;min-width:0;text-align:center");
-    a.innerHTML = "<b>牛夫子錯題本</b>：拍照收錯題、五級模擬卷 <span style=\"text-decoration:underline\">去看看 →</span>";
+    a.innerHTML = "<b>牛夫子錯題本</b>：拍照收錯題、段考模擬卷 <span style=\"text-decoration:underline;white-space:nowrap\">去看看 →</span>";
     var x = document.createElement("button");
     x.type = "button"; x.setAttribute("aria-label", "收起"); x.textContent = "×";
     x.setAttribute("style", "flex:none;background:none;border:0;color:#fff;font:400 20px/1 sans-serif;padding:0 4px;cursor:pointer;opacity:.8");
