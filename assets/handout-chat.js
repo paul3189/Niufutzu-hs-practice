@@ -42,6 +42,15 @@
   var WB_HREF = /wrongbook\.niufutzu\.com/.test(location.hostname || "")
     ? "../../wrongbook.html"
     : "https://wrongbook.niufutzu.com/wrongbook.html";
+  /* 錯題本網站＝正式網域、pages.dev 預覽（含分支預覽）、本機測試；其他網域都是「外站」（例如高中練習本 paul3189.github.io，12-17 T-261217-pd3）。
+   * 外站沒有錯題本帳號與雲端：教練鈕會叫已付費的會員去買、「收進錯題本」只存在外站瀏覽器裡。所以外站不畫教練、收題、作答區，
+   * 不抓 wrongbook-config.js 與說明 JSON、不送人次，只在頁首放一次連到錯題本同一頁的連結。 */
+  function isWbHost(h) {
+    h = String(h == null ? "" : h).toLowerCase().replace(/\.$/, "");
+    return h === "" || h === "wrongbook.niufutzu.com" || h === "niufutzu-wrongbook.pages.dev" || /\.niufutzu-wrongbook\.pages\.dev$/.test(h) ||
+      h === "localhost" || /\.localhost$/.test(h) || h === "127.0.0.1" || h === "[::1]" || h === "::1";
+  }
+  var OFFSITE = !isWbHost(location.hostname);
   /* 去登入：直接開帳號頁登入框，登入後回到這一頁（老師 11-19 實測：只連 wrongbook.html，沒登入的新訪客會被帶去快篩）。
      寫法同產品部 wb-ent.js 的 loginUrl()；wrongbook.js 的 nextUrl() 只收同網站、單一 / 開頭的路徑 */
   function loginHref() {
@@ -458,6 +467,14 @@
     var a = (Array.isArray(x) ? x : [x || "concept"]).map(function (s) { return { time: "careless", rush: "careless" }[s] || s; })
       .filter(function (s) { return WB_ERR_IDS.indexOf(s) >= 0; });
     return a.length ? a : ["concept"];
+  }
+  /* 收進錯題本的考點（T-261217-pd6）：高中一章一個考點（G-05），照舊用章設定的 defaultKp。
+   *   國中一章跨好幾個地圖主題（九上圓＝parts／arc／tangent／angle），全部記成 defaultKp 會讓切線題的處方、複習都落到「圓的基本元素」。
+   *   國中改照這一段的工具（沒有就用小節的工具）所在的主題；工具表的 branch 就是地圖主題 id（和 WB_KP 的 key 相同），工具可另寫 kp 蓋掉。 */
+  function kpFor(tool, sec) {
+    if (CH_LEVEL !== "jh") return DEFAULT_KP;
+    var t = TOOL_MAP[tool] || (sec ? TOOL_MAP[(secMetaOf(sec) || {}).tool] : null);
+    return (t && (t.kp || t.branch)) || DEFAULT_KP;
   }
   function wbFields(item) {
     var f = {
@@ -1791,7 +1808,7 @@
           /* 錯題本會排 $TeX$：存 labelOf 的字，不存 textContent（KaTeX 的 MathML、原碼、畫面字三份黏在一起，R-1111-13）。
              ctxText 照舊給教練當上下文（事先產生說明的雜湊用它算，不能改） */
           var pp = wbPayload(box);   /* 題卡：題幹、答案、詳解、題圖、詳解圖各放各的（練習本 T-261128-wbprac、講義 T-261129-wbq） */
-          var kx = { secTitle: secMeta.title, kp: DEFAULT_KP, key: (pp && pp.key) || (TOOL_MAP[tool] && TOOL_MAP[tool].n) || secMeta.title };
+          var kx = { secTitle: secMeta.title, kp: kpFor(tool, sec), key: (pp && pp.key) || (TOOL_MAP[tool] && TOOL_MAP[tool].n) || secMeta.title };
           var saved = pp ? saveBox(pp, kx)
             : saveToWrongbook(Object.assign({ src: CH_TITLE + "・" + labelTxt, q: cutTex(hText(box), 600), ans: "（見講義詳解）" }, kx));
           flashBtn(btn, wbSavedLabel(saved, "已收進錯題本"), 2500);
@@ -2231,7 +2248,7 @@
           ans: "（見講義解析）",
           sol: meta.wbQ || meta.qText,
           mine: noteInp.value || (diag.steps || []).map(function (s) { return s.expr; }).join(" → "),
-          kp: DEFAULT_KP,
+          kp: kpFor(meta.tool, meta.sec),
           err: diag.errCode || (diag.pass ? "concept" : "step"),
           note: diag.summary,
           slip: diag.slipCode ? { t: diag.slipCode, step: diag.slipStep || diag.summary, sub: diag.sub || "sign", step_i: diag.firstErrorLine || 2, step_n: 3, pos: "mid" } : undefined
@@ -3118,7 +3135,7 @@
 
     linksEl.querySelector("#hc-dr-savewb").onclick = function () {
       var lastCoach = activeTurns.filter(function (t) { return t.role === "coach"; }).pop();
-      var saved = saveCtx(ctxObj, { ans: "（觀念重點卡）", kp: DEFAULT_KP, key: tmeta.n }, lastCoach ? lastCoach.text : "");
+      var saved = saveCtx(ctxObj, { ans: "（觀念重點卡）", kp: kpFor(ctxObj.tool, ctxObj.sec), key: tmeta.n }, lastCoach ? lastCoach.text : "");
       flashBtn(this, wbSavedLabel(saved, "已收進錯題本"), 0);
     };
 
@@ -3590,7 +3607,7 @@
           '</div>'
         : '';
 
-      var pgRepId = (res.pregen && !res.honest && activePg && /^[A-Za-z0-9:#_.-]{1,160}$/.test(activePg) && window.WBAI && WBAI.exp && window.WBCloud) ? activePg : "";
+      var pgRepId = (res.pregen && !res.honest && !res.pgHidden && activePg && /^[A-Za-z0-9:#_.-]{1,160}$/.test(activePg) && window.WBAI && WBAI.exp && window.WBCloud) ? activePg : "";
       var srcTxt = res.hotFaq ? "講義內建教練・同學常問"
         : res.source === "kb" ? "講義內建教練・不扣次數"
         : res.cached ? "雲端 AI 教練・同學問過，不扣次數"
@@ -3626,7 +3643,7 @@
         var fb = loadingBubble.querySelector(".hc-pg-weird-fb");
         if (!cloudUser()) { fb.innerHTML = '　登入錯題本後才能回報。<a href="' + esc(loginHref()) + '">去登入</a>'; return; }
         weirdBtn.disabled = true;
-        WBAI.exp("/pregen/report", { ch: CH_ID, id: pgRepId, why: "weird" })
+        WBAI.exp("/pregen/report", { ch: CH_ID, id: pgRepId, why: "weird", v: pgVer(PG && PG.items && PG.items[pgRepId]) })
           .then(function () { fb.textContent = "　收到了，老師會看這一段。謝謝你！"; })
           .catch(function (e) { weirdBtn.disabled = false; fb.textContent = "　沒送出去（" + ((e && e.message) || "連線問題") + "），等一下再試。"; });
       });
@@ -3648,12 +3665,15 @@
         var stuck = String(ctxNow.sel || ctxNow.secTitle || "").replace(/\s+/g, " ");
         var tmeta = TOOL_MAP[ctxNow.tool] || {};
         var saved = saveCtx(ctxNow, {
-          ans: "（見講義）", kp: DEFAULT_KP, key: tmeta.n || "",
+          ans: "（見講義）", kp: kpFor(ctxNow.tool, ctxNow.sec), key: tmeta.n || "",
           note: "我卡在：" + cutTex(stuck, 300) + (studentMsg && studentMsg !== activeFirst.msg ? "\n我問的是：" + cutTex(studentMsg, 200) : ""),
           askTodo: true
         }, res.explain || "");
         var row = askBtn.closest(".hc-rescue-item"), box = askBtn.closest(".hc-rescue");
         if (!saved) { row.querySelector(".hc-askt-note").textContent = "沒存成功，請再按一次或到錯題本手動新增"; return; }
+        /* 事先產生的說明看完還要問老師：照老師 11-05 晚「學生按怪怪的或問老師的那份自動進老師待審」，送 why:"ask"（Worker 同人同份只算一次）。
+         * 只進待審、不下架（自動下架的門檻老師沒定，T-261217-pd6）；沒登入或送不出去都不影響收錯題 */
+        if (pgRepId && cloudUser()) try { WBAI.exp("/pregen/report", { ch: CH_ID, id: pgRepId, why: "ask" }).catch(function () {}); } catch (e) {}
         box.classList.add("saved");
         row.innerHTML = '<span class="hc-rescue-done">' + ICONS.check + '已收進錯題本，標成「要問老師」，可以帶去課堂問（#' + esc(saved.id.slice(-4)) + '）</span>' +
           '<span class="hc-deep-note"><a href="' + WB_HREF + '#list=asktodo" target="_blank" rel="noopener">到錯題本看要問老師的題、一起印</a>' +
@@ -4318,6 +4338,15 @@
     fetch(ASSET_BASE + "pregen/" + CH_ID + ".json?v=" + HV).then(function (r) { return r.ok ? r.json() : null; })
       .then(function (j) { if (j && j.items) { PG = j; faqChips(); var L = lm(); if (L) L.onRender(function (segs) { faqChips(segs); }); } }).catch(function () {});
   }
+  /* 兩人回報先藏（老師 12-17「好，滿兩人再藏」，T-261217-pd7）：gate Worker 送說明 JSON 時，被藏的那份換成 { hv, fp, hid: 1 }。
+   * 學生按了只看到一句白話＋下一步（完整詳解、收進錯題本），不顯示購買卡、不自動改問雲端。清單抓不到＝JSON 裡沒有 hid＝照常顯示。
+   * pgVer：說明的版本（fp｜hv｜explain 的雜湊），回報時一起送；和 worker/gate/gate.js 的 pgVer 一樣。 */
+  function pgVer(it) { return it ? pgHash(String(it.fp || "") + "|" + String(it.hv || "") + "|" + String(it.explain || "")) : ""; }
+  function pgHiddenRes(base, ctxObj, how) {
+    var sol = solHref(ctxObj && ctxObj.anchorId);
+    return Object.assign(base, { pgHidden: true, quickFollowups: [], checkQuestion: "", askType: (how && how.askType) || "def",
+      explain: "這段說明老師正在重看，先看" + (sol ? "這題的完整詳解（按下面「看這題完整詳解」）" : "講義上的完整解說") + "。還是卡住的話，可以按「收進錯題本」，帶去課堂問老師。" });
+  }
   function pregenFor(ctxObj, how, msg) {
     if (!PG || !ctxObj || !how) return null;
     var base = { figs: [], checkOpts: [], toolId: ctxObj.tool, practiceAnchor: ctxObj.prac, source: "kb", pregen: true };
@@ -4326,6 +4355,7 @@
       var key = PG_PAGE + ":" + ctxObj.anchorId + ":" + act, it = PG.items[key];
       if (!pgOk(it, ctxObj.anchorId, ctxObj.ctx)) return null;   /* 講義這段改過文字：不用舊版 */
       activePg = key;
+      if (it.hid) return pgHiddenRes(base, ctxObj, how);   /* 兩位同學回報「怪怪的」或老師先藏（T-261217-pd7） */
       if (it.no) {
         return Object.assign(base, { explain: "這一段請先看講義上的詳解" + (solHref(ctxObj.anchorId) ? "（詳解本裡有這題的完整詳解）" : "") + "；看完還是卡住，可以按最下面的「問雲端牛夫子」；問過還是不懂，再寫下你卡在哪、送給老師本人。",
           checkQuestion: "", quickFollowups: [], askType: how.askType || "def", honest: true });
@@ -4346,6 +4376,7 @@
       }
       var f = p && p.fq && (p.fq[q] || p.fq[rawQ]);
       if (!f && p && p.fam && PG.toolFq) f = (PG.toolFq[p.fam] || []).filter(function (t) { return fqClean(t.q) === q; })[0];   /* 追問「2＋1」：本題沒有，就找這一族的通用追問 */
+      if (!f && p && p.hid) return pgHiddenRes(base, ctxObj, how);   /* 這份藏起來了：追問也不要改走雲端（T-261217-pd7） */
       if (!f) return null;
       return Object.assign(base, { explain: f.explain, figs: figList(f.fig), checkQuestion: f.checkQuestion || "", quickFollowups: [], askType: "why",
         hotFaq: !!(f.hot || f.faq || /^\u{1F525}/u.test(rawQ) || pgHotMapFor(ctxObj)[q]) });   /* R-1125-01 5-A：跟徽章同一個條件 */
@@ -4373,7 +4404,26 @@
   }
 
   function bindEffLinks() {
-    function openEffTarget(hash) {
+    /* 速解框打開後捲到「標題列露出來」的位置（12-17 T-261217-pd3）：原本本題那份用 block:"nearest"，框比畫面高時（手機）停在框的中段；
+     * 瀏覽器跳到有 id 那份時把標題貼在最上緣，被黏在上方的 .topbar 蓋住。框的標題已經在畫面上方 60% 內就不動。 */
+    var effSeq = 0;
+    function effScroll(det) {
+      if (!det || !det.getBoundingClientRect) return;
+      var my = ++effSeq, moved = false, mark = function () { moved = true; };
+      ["wheel", "touchstart", "keydown", "mousedown"].forEach(function (ev) { window.addEventListener(ev, mark, { once: true, passive: true }); });
+      function fix() {
+        if (moved || my !== effSeq || !det.open) return;
+        var bar = document.querySelector(".topbar"), off = 8;
+        if (bar && /sticky|fixed/.test(getComputedStyle(bar).position)) off += bar.offsetHeight;
+        var top = det.getBoundingClientRect().top;
+        if (top >= off && top <= window.innerHeight * 0.6) return;
+        window.scrollTo(0, Math.max(0, window.pageYOffset + top - off));
+      }
+      /* 打開後公式分段排版、教練按鈕插入，版面會再長：排好前後各對一次（學生自己捲了就不動） */
+      [0, 200, 500, 900, 1400, 2200].forEach(function (t) { setTimeout(fix, t); });
+    }
+    function isEffDet(el) { return !!(el && el.matches && el.matches("details.eff-det")); }
+    function openEffTarget(hash, scroll) {
       if (!hash || hash.charAt(0) !== "#") return;
       var id = hash.slice(1);
       var el = document.getElementById(id);
@@ -4381,9 +4431,10 @@
       if (el.tagName && el.tagName.toLowerCase() === "details") el.open = true;
       var det = el.closest && el.closest("details");
       if (det) det.open = true;
+      if (scroll && isEffDet(el)) setTimeout(function () { effScroll(el); }, 60);   /* 等打開後版面排好 */
     }
     if (location.hash) openEffTarget(location.hash);
-    window.addEventListener("hashchange", function () { openEffTarget(location.hash); });
+    window.addEventListener("hashchange", function () { openEffTarget(location.hash, true); });
     document.addEventListener("click", function (ev) {
       var a = ev.target && ev.target.closest ? ev.target.closest('a[href^="#"]') : null;
       if (!a) return;
@@ -4395,7 +4446,7 @@
         if (localDet) {
           ev.preventDefault();
           localDet.open = true;
-          localDet.scrollIntoView({ behavior: "smooth", block: "nearest" });
+          setTimeout(function () { effScroll(localDet); }, 60);   /* 本題那份（沒有 id）：就地打開，標題露出來 */
           return;
         }
       }
@@ -4403,7 +4454,7 @@
       if (fromEff && href.length > 1) {
         var effNo = (a.closest("[data-eff]") || {}).getAttribute && a.closest("[data-eff]").getAttribute("data-eff");
         setTimeout(function () {
-          openEffTarget(href);
+          openEffTarget(href, true);
           var tBox = document.getElementById(href.slice(1));
           if (tBox && effNo) {
             var d = tBox.querySelector('details.eff-det[data-eff="' + effNo + '"]') || tBox.querySelector("details.eff-det");
@@ -4411,23 +4462,85 @@
           }
         }, 30);
       } else if (m) {
-        setTimeout(function () { openEffTarget(href); }, 30);
+        setTimeout(function () { openEffTarget(href, true); }, 30);
       }
     });
   }
 
   /* 匿名人次（2026-11-19 補；公告板 11-13 產品部）：講義頁 handout、講義教練 coach；同一台裝置每天每種只送一次、本機和自動化瀏覽器不送 */
-  function hcPv(k) { try { if (navigator.webdriver || /^(localhost|127\.0\.0\.1|)$/.test(location.hostname)) return; var d = new Date(Date.now() + 8 * 36e5).toISOString().slice(0, 10), key = "wb.pv." + k; if (localStorage.getItem(key) === d) return; localStorage.setItem(key, d); fetch((window.WB_AI_URL || "https://api.niufutzu.com") + "/u", { method: "POST", headers: { "Content-Type": "text/plain" }, body: JSON.stringify({ k: k }), keepalive: true }).catch(function () {}); } catch (e) {} }
+  function hcPv(k) { try { if (OFFSITE || navigator.webdriver ||/^(localhost|127\.0\.0\.1|)$/.test(location.hostname)) return; var d = new Date(Date.now() + 8 * 36e5).toISOString().slice(0, 10), key = "wb.pv." + k; if (localStorage.getItem(key) === d) return; localStorage.setItem(key, d); fetch((window.WB_AI_URL || "https://api.niufutzu.com") + "/u", { method: "POST", headers: { "Content-Type": "text/plain" }, body: JSON.stringify({ k: k }), keepalive: true }).catch(function () {}); } catch (e) {} }
   var hcCoachPv = false;
+
+  /* 外站（見 isWbHost）：頁首一行連到錯題本同一頁；網址只用章代號與頁名組（不帶這頁的查詢字串與錨點） */
+  function offsiteHref() {
+    var page = (location.pathname.split("/").pop() || "").replace(/[?#].*$/, "");
+    if (!/^[\w-]{1,40}\.html$/.test(page)) page = "index.html";
+    return /^[a-z0-9-]{1,40}$/i.test(CH_ID) ? "https://wrongbook.niufutzu.com/handouts/" + CH_ID + "/" + page : "https://wrongbook.niufutzu.com/";
+  }
+  function injectOffsiteNote() {
+    if (document.querySelector(".hc-offsite")) return;
+    var wrap = document.querySelector(".wrap") || document.body;
+    var hero = wrap.querySelector(":scope > .hd-hero, :scope > header");
+    var note = document.createElement("div");
+    note.className = "hc-offsite";
+    note.setAttribute("role", "note");
+    note.innerHTML = '教練說明和收題，請到錯題本網站：<a href="' + esc(offsiteHref()) + '" rel="noopener">到錯題本開這一本</a>';
+    if (hero && hero.nextSibling) wrap.insertBefore(note, hero.nextSibling); else wrap.insertBefore(note, wrap.firstChild);
+  }
+  function initOffsite() {
+    injectOffsiteNote();
+    initFigZoom();
+    initTopNav();
+    bindEffLinks();
+    settleHash();
+  }
+
+  /* ── 「連哪條線？」（T-261217-pd6；元件 linetry.js 11-25 上線，設計稿 _協調/覆核/圖形操作原則_2026-11-25/連哪條線_設計稿.md）──
+   * 有資料的章（LT_CHAPTERS）在講義主頁載 linetry.css／linetry.js／本章 linetry-data.js，資料裡每一題（鍵「章/題目 id」）
+   * 在那題範例的正後方放一個收合的「自己試試：這題要連哪條線？」，打開才畫元件。不寫進講義正本，題目卡的字（段落指紋）不變。
+   * linetry-data.js 由 tools/admin/linetry-pack.js --gate 打包：試閱版只有第 1 節的題（gate_build.py 切），第 2 節以後只在會員的完整版。 */
+  var LT_CHAPTERS = { "g9a-ch02": 1 };
+  function ltLoad(src) {
+    return new Promise(function (ok, no) { var sc = document.createElement("script"); sc.src = src; sc.onload = ok; sc.onerror = no; document.head.appendChild(sc); });
+  }
+  function initLineTry() {
+    if (!LT_CHAPTERS[CH_ID] || PG_PAGE !== "index" || window.__hcLt) return;
+    window.__hcLt = 1;
+    var v = HV ? "?v=" + HV : "", css = document.createElement("link");
+    css.rel = "stylesheet"; css.href = ASSET_BASE + "linetry.css" + v; document.head.appendChild(css);
+    ltLoad("linetry-data.js" + v).then(function () { return window.LineTry ? null : ltLoad(ASSET_BASE + "linetry.js" + v); })
+      .then(placeLineTry).catch(function () {});   /* 沒有資料檔或載不到：講義照常，只是沒有這一格 */
+  }
+  function placeLineTry() {
+    var D = window.LT_DATA || {};
+    Object.keys(D).forEach(function (k) {
+      var m = /^([a-z0-9-]+)\/([A-Za-z0-9_.-]{1,60})$/.exec(k);
+      if (!m || m[1] !== CH_ID) return;
+      var ex = document.getElementById(m[2]);
+      if (!ex || !ex.parentNode || (ex.nextElementSibling && ex.nextElementSibling.classList.contains("hc-lt"))) return;
+      var det = document.createElement("details");
+      det.className = "hc-lt";
+      if (ex.getAttribute("data-layer")) det.setAttribute("data-layer", ex.getAttribute("data-layer"));
+      var sum = document.createElement("summary");
+      sum.textContent = "自己試試：這題要連哪條線？";
+      var box = document.createElement("div");
+      box.setAttribute("data-linetry", k); box.setAttribute("data-lt-title", "0");
+      det.appendChild(sum); det.appendChild(box);
+      ex.parentNode.insertBefore(det, ex.nextSibling);
+      det.addEventListener("toggle", function () { if (det.open && window.LineTry && !box.__lt) LineTry.init(det); });
+    });
+  }
 
   /* ── 9. 啟動初始化 ── */
   function init() {
+    if (OFFSITE) { initOffsite(); return; }   /* 外站：不畫教練、收題、作答區，不載雲端檔與說明 JSON（12-17 T-261217-pd3） */
     migrateOldWb();
     loadCloud();
     fillBoot();
     loadPregen();
     injectTopbar();
     tagAndInjectDOM();
+    initLineTry();
     var L = lm();
     if (L) L.onRender(function (segs) {   /* 分段排公式：每排好一批，對這批裡在公式排好前就掛上按鈕的段重新比對（見 tagAndInjectDOM） */
       segs.forEach(function (seg) {

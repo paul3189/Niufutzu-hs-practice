@@ -870,3 +870,17 @@ mark.hc-nt.on { background: var(--hc-tan-soft); }
 /* 12-16 T-261216-pd3：KaTeX 裡的 svg（\vec 箭頭、根號）不受容器 svg 規則影響（手機「看原題與圖」.hc-dr-orig-body 的 svg{max-width:100%;height:auto}
    曾把箭頭壓成 0 寬、根號不見）。同 style.css 那條；講義練習本頁沒載 style.css，這裡要再寫一次。 */
 .katex svg { max-width: none !important; height: inherit !important; background: none !important; border: 0 !important; border-radius: 0 !important; }
+
+/* 12-17 T-261217-pd3：外站（不是錯題本網站，例如高中練習本 github.io）頁首一行，連到錯題本同一頁（handout-chat.js injectOffsiteNote） */
+.hc-offsite { margin: 12px 0 18px; padding: 10px 14px; background: var(--hc-sheet, #fffaf3); border-left: 3px solid var(--hc-wine, #5c222b); border-radius: 0 6px 6px 0; font-size: .95rem; line-height: 1.6; color: #3b2a2c; }
+.hc-offsite a { color: var(--hc-wine, #5c222b); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; white-space: nowrap; }
+@media print { .hc-offsite { display: none; } }
+
+/* 「連哪條線？」收合格（T-261217-pd6，handout-chat.js initLineTry 放在範例正後方）；列印不印（範例本身有靜態圖） */
+.hc-lt { margin: 6px 0 16px; border: 1.5px dashed var(--hc-tan, #c9a27a); border-radius: 12px; background: #fffaf3; }
+.hc-lt > summary { cursor: pointer; padding: 10px 14px; min-height: 44px; box-sizing: border-box; display: flex; align-items: center; font-weight: 700; color: var(--hc-wine, #5c222b); list-style: none; }
+.hc-lt > summary::-webkit-details-marker { display: none; }
+.hc-lt > summary::before { content: "▸"; margin-right: 8px; transition: transform .15s; }
+.hc-lt[open] > summary::before { transform: rotate(90deg); }
+.hc-lt > .lt { margin: 0 10px 12px; }
+@media print { .hc-lt { display: none !important; } }

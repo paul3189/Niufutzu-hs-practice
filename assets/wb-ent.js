@@ -10,7 +10,8 @@
  *
  * 可以呼叫（都回 Promise）：
  *   WBEnt.access(ch)    → { ch, full, why, email, signedIn }（email＝遮罩過的信箱，看得到完整內容時才有）
- *                         why：open（還沒上鎖，全部開放）／chapter（買了這章）／plan（方案含全站講義）／free（登入了但沒買）／guest（沒登入）
+ *                         why：open（還沒上鎖，全部開放）／chapter（買了這章）／tmp（付款後臨時開通 24 小時，T-261217-pd5）／plan（方案含全站講義）／free（登入了但沒買）／guest（沒登入）
+ *                         tmp 時另有 until（到期時間，毫秒）；臨時開通只能線上看、不能列印
  *   WBEnt.canPrint(ch)  → true／false（作答頁、簡答頁的列印鈕可以先問這個；還沒上鎖時一律 true）
  *                         2026-11-24 老師裁定甲：進階會員（why＝plan）只能線上看，列印／下載 PDF 只限單章買斷的章 → plan 回 false
  *   WBEnt.printDeny(ch) → 不能列印時要給的一句話（""＝可以列印）；教材部的列印鈕擋下時請顯示這句
@@ -49,7 +50,12 @@
   function decide(info, ch, cfg) {
     cfg = cfg || CFG(); info = info || {};
     var name = (info.chapters && info.chapters[ch] && info.chapters[ch].name) || "";
-    if (info.chapters && info.chapters[ch]) return { full: true, why: "chapter", name: name };
+    var own = info.chapters && info.chapters[ch];
+    if (own && own.tmp) {   /* 臨時開通：方案本來就含全部講義的人照方案算（不會比原本少） */
+      if (cfg.lock && info.active && (cfg.fullPlans || []).indexOf(info.plan) >= 0) return { full: true, why: "plan", name: "" };
+      return { full: true, why: "tmp", name: name, until: own.until || 0 };
+    }
+    if (own) return { full: true, why: "chapter", name: name };
     if (!cfg.lock) return { full: true, why: "open", name: "" };   /* 還沒上鎖排在方案前面：不然進階會員反而不能印（Gemini R-1124-12 第 3 點） */
     if (info.active && (cfg.fullPlans || []).indexOf(info.plan) >= 0) return { full: true, why: "plan", name: "" };
     return { full: false, why: info.signedIn ? "free" : "guest", name: "" };
@@ -276,10 +282,10 @@
   function passInfo() {
     var m = /(?:^|;\s*)wbg_i=([^;]*)/.exec(document.cookie || ""); if (!m || !m[1]) return null;
     var p = decodeURIComponent(m[1]).split(".");
-    return { u: p[0], x: +p[1] || 0, c: p[2] === "*" ? "*" : (p[2] ? p[2].split("~") : []) };
+    return { u: p[0], x: +p[1] || 0, c: p[2] === "*" ? "*" : (p[2] ? p[2].split("~") : []), t: p[3] ? p[3].split("~") : [] };
   }
   function passCovers(p, ch) { return !!p && (p.c === "*" || p.c.indexOf(ch) >= 0); }
-  var passBusy = null, passFresh = false;   /* passFresh：這次是剛拿到的新通行證（講義主頁要重新整理一次，說明 JSON 才會換成完整版） */
+  var passBusy = null, passFresh = false, passDev = null;   /* passDev：入口說這台裝置超過上限（T-261217-pd5） */   /* passFresh：這次是剛拿到的新通行證（講義主頁要重新整理一次，說明 JSON 才會換成完整版） */
   function ensurePass(C, u, force) {
     var p = passInfo();
     if (!u) return p ? fetch("/__gate/out", { method: "POST", credentials: "same-origin" }).then(function () { return null; }, function () { return null; }) : Promise.resolve(null);
@@ -287,7 +293,11 @@
     if (passBusy) return passBusy;
     passBusy = (C.idToken ? C.idToken() : Promise.resolve(null)).then(function (t) {
       if (!t) return passInfo();
-      return fetch("/__gate", { method: "POST", credentials: "same-origin", headers: { Authorization: "Bearer " + t } }).then(function () { passFresh = true; return passInfo(); });
+      if (C.devId) try { C.devId(); } catch (e) {}   /* 先確定裝置碼 cookie 在（入口讀 wbg_d） */
+      return fetch("/__gate", { method: "POST", credentials: "same-origin", headers: { Authorization: "Bearer " + t } }).then(function (res) {
+        passFresh = true;
+        return res.json().then(function (j) { passDev = j && j.dev && j.dev.full ? j.dev : null; }, function () { passDev = null; }).then(passInfo);
+      });
     }).catch(function () { return passInfo(); }).then(function (x) { passBusy = null; return x; });
     return passBusy;
   }
@@ -304,7 +314,8 @@
     cloud().then(function (C) {
       if (!C || !(C.mode && C.mode())) return;   /* 登入狀態還沒確定：先不動（不然付費會員會被當成登出） */
       /* 剛開通的人（協調 11-19 第 3 點）：手上的通行證是開通前拿的、不含這章，但帳號已經看得到 → 這次重新拿（開通會清 Worker 的方案快取，馬上生效） */
-      var u = C.user(), p0 = passInfo(), force = !!(u && r.full && p0 && p0.u === u.uid && !passCovers(p0, ch));
+      var u = C.user(), p0 = passInfo(), force = !!(u && r.full && p0 && p0.u === u.uid && (!passCovers(p0, ch) ||
+        (r.why === "chapter" && (p0.t || []).indexOf(ch) >= 0)));   /* 臨時開通轉正式：換一張可以印的通行證（T-261217-pd5） */
       ensurePass(C, u, force).then(function (p) {
         var v = variant();
         if (v === "free" && passCovers(p, ch) && (r.full || !(CH()[ch] || {}).review) && reloadOnce("to-full")) return;   /* 有買、手上是試閱版 → 換完整版（審核中的章只有站長換：上線前的舊通行證入口已經擋了，不白重整） */
@@ -312,6 +323,7 @@
         /* 還沒切試閱版的頁（講義主頁，第二段才切）：頁面一開就讀了說明 JSON，剛拿到通行證時讀到的是試閱版 → 重新整理一次換完整版，
            不然第 2 節以後的按鈕會改問雲端、白扣次數 */
         if (!v && passFresh && passCovers(p, ch) && document.querySelector('script[src*="handout-chat.js"]') && reloadOnce("to-full")) return;
+        if (passDev && r.full && !passCovers(p, ch)) { devCard(passDev); return; }
         if (v === "free" && r.full) waitCard(true);
       });
     });
@@ -425,16 +437,67 @@
       "@media print{.wb-ent-lock,.wb-ent-bar{display:none}}" +
       /* 進階會員看沒買斷的章：瀏覽器自己的列印（Ctrl＋P、選單「列印」）也只印出一句說明（11-24 裁定甲） */
       /* 選擇器加 :is(#…)／:not(#…) 拉高權重：要壓過講義自己的「這一頁不能直接列印」與作答頁模式（Gemini R-1124-12 第 2 點） */
-      "@media print{html.wb-noprint body>:is(*,#wbnp-x){display:none!important}html.wb-noprint body:not(#wbnp-x)::before{content:\"進階會員可以線上看全部講義；列印、下載 PDF 要單章買斷這一章。單章買斷後可列印。\"!important;display:block!important;white-space:normal!important;padding:40px 20px;font-size:18px;color:#5c222b}}";
+      "@media print{html.wb-noprint body>:is(*,#wbnp-x){display:none!important}html.wb-noprint body:not(#wbnp-x)::before{content:\"進階會員可以線上看全部講義；列印、下載 PDF 要單章買斷這一章。單章買斷後可列印。\"!important;display:block!important;white-space:normal!important;padding:40px 20px;font-size:18px;color:#5c222b}}" +
+      "@media print{html.wb-noprint-tmp body>:is(*,#wbnp-x){display:none!important}html.wb-noprint-tmp body:not(#wbnp-x)::before{content:\"" + TMP_NP + "\"!important;display:block!important;white-space:normal!important;padding:40px 20px;font-size:18px;color:#5c222b}}" +
+      ".wb-ent-tmp{margin:10px 0 14px;padding:10px 14px;border:1.5px solid #8fb7e3;border-radius:14px;background:#f0f6ff;line-height:1.7}.wb-ent-tmp p{margin:0}.wb-ent-tmp b{color:#1f4f82}.wb-ent-tmp small{color:#4a5a6b}" +
+      ".wb-ent-dev a,.wb-ent-dev button{display:inline-block;padding:6px 16px;border-radius:999px;background:#5c222b;color:#fff!important;border:0;font:inherit;font-weight:700;cursor:pointer;text-decoration:none!important;margin:2px 6px 2px 0}.wb-ent-dev .soft{background:#fff;color:#5c222b!important;border:1.5px solid #5c222b}" +
+      "@media print{.wb-ent-tmp{display:none}}";
     document.head.appendChild(s);
   }
 
+  /* ── 付款後臨時開通（老師 11-18 裁定④，T-261217-pd5）：頁首一條藍色說明，不擋內容 ── */
+  var TMP_NP = "臨時開通期間只能線上看。老師確認付款、正式開通後就能列印。";
+  function whenText(ms) {
+    var d = new Date(ms), h = d.getHours(), m = String(d.getMinutes()).padStart(2, "0");
+    var day = new Date(); day.setHours(0, 0, 0, 0);
+    var dd = Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()) - day) / 864e5);
+    return (dd === 0 ? "今天" : dd === 1 ? "明天" : (d.getMonth() + 1) + "/" + d.getDate()) + " " + (h < 12 ? "上午 " : "下午 ") + ((h % 12) || 12) + ":" + m;
+  }
+  function tmpBar(r) {
+    var old = document.querySelector("[data-wb-ent-tmp]"); if (old) old.remove();
+    if (!r || r.why !== "tmp") return;
+    var d = document.createElement("div"); d.className = "wb-ent-tmp"; d.setAttribute("data-wb-ent-tmp", "1");
+    d.innerHTML = "<p><b>臨時開通中</b>：收到你的付款通知，這一章先給你看" + (r.until ? "到 <b>" + esc(whenText(r.until)) + "</b>" : " 24 小時") + "。</p>" +
+      "<p><small>這段時間只能線上看，不能列印。老師對帳、正式開通後就能列印，也不會再到期；老師會在 24 小時內處理。到時間還沒開通，請用 LINE @091pqdcd 找老師。</small></p>";
+    var wrap = document.querySelector(".wrap") || document.body;
+    wrap.insertBefore(d, wrap.firstChild);
+  }
+  /* ── 同一帳號最多 2 台裝置（T-261217-pd5）：入口回 dev.full 時，這台先看試閱版，給「改用這台」 ── */
+  function devCard(info) {
+    var cut = document.querySelector("[data-wb-cut]"), d = document.querySelector("[data-wb-ent-wait]");
+    if (!d) { d = document.createElement("div"); d.className = "wb-ent-lock"; d.setAttribute("data-wb-ent-lock", "1"); d.setAttribute("data-wb-ent-wait", "1");
+      var at = cut || (document.querySelector(".wrap") || document.body).firstChild; at.parentNode.insertBefore(d, at); }
+    d.classList.add("wb-ent-dev");
+    var n = (info && info.max) || 2;
+    d.innerHTML = info && info.why === "swap"
+      ? "<b>這個帳號這個月換裝置的次數太多了</b><p>為了避免講義被借給別人用，這台先看試閱版。請在你平常用的手機、平板或電腦上看；要換成這台，請用 LINE @091pqdcd 找老師幫你重設（1 個工作天內）。</p>"
+      : "<b>這個帳號已經在另外 " + n + " 台裝置上看講義</b><p>一個帳號同時最多 " + n + " 台裝置可以看。要在這台看，按「改用這台」：最久沒用的那一台之後會需要重新選。</p>" +
+        '<p><button type="button" data-wb-dev-take="1">改用這台</button> <a class="soft" href="https://line.me/R/ti/p/@091pqdcd" target="_blank" rel="noopener">不是我登入的？找老師</a></p>';
+  }
+  function devTake(btn) {
+    btn.disabled = true; btn.textContent = "切換中…";
+    cloud().then(function (C) {
+      if (!C || !C.idToken) throw new Error("no");
+      return C.idToken().then(function (t) { return fetch("/__gate", { method: "POST", credentials: "same-origin", headers: { Authorization: "Bearer " + t, "X-WB-Take": "1" } }); });
+    }).then(function () { location.reload(); }, function () { btn.disabled = false; btn.textContent = "改用這台"; });
+  }
+  document.addEventListener("click", function (e) {
+    var b = e.target && e.target.closest ? e.target.closest("[data-wb-dev-take]") : null; if (b) { e.preventDefault(); devTake(b); }
+  });
   /* 講義頁沒有載 plans.js：這支自己載（和 wb-ent.js 同一個資料夾）；載不到就照預設（不上鎖） */
   var SELF = (document.currentScript && document.currentScript.src) || "";
+  /* 錯題本網站＝正式網域、pages.dev 預覽、本機測試（同 handout-chat.js 的 isWbHost）。外站（例如高中練習本 github.io）不抓 plans.js：
+   * 那裡沒有 plans.js，抓了只會 404 三次（載不到還會 15 秒後重試）；不抓時照後備值判斷（頁上沒有切掉記號＝不上鎖），和現在外站看到的一樣（12-17 T-261217-pd3） */
+  function isWbHost(h) {
+    h = String(h == null ? "" : h).toLowerCase().replace(/\.$/, "");
+    return h === "" || h === "wrongbook.niufutzu.com" || h === "niufutzu-wrongbook.pages.dev" || /\.niufutzu-wrongbook\.pages\.dev$/.test(h) ||
+      h === "localhost" || /\.localhost$/.test(h) || h === "127.0.0.1" || h === "[::1]" || h === "::1";
+  }
+  var OFFSITE = typeof location !== "undefined" && !isWbHost(location.hostname);
   var plansP = null;
   function plans() {
     if (plansP) return plansP;
-    plansP = (window.WB_HANDOUT && window.WB_CHAPTERS) || !SELF ? Promise.resolve() : new Promise(function (res) {
+    plansP = (window.WB_HANDOUT && window.WB_CHAPTERS) || !SELF || OFFSITE ? Promise.resolve() : new Promise(function (res) {
       var sc = document.createElement("script"); sc.src = SELF.replace(/wb-ent\.js(\?.*)?$/, "plans.js$1");
       sc.onload = function () { res(); };
       sc.onerror = function () { plansP = null; SLOW.plans = 1; res(); };   /* 載不到：下次重試再載一次；這次照「上鎖」畫（CFG 的後備） */
@@ -460,10 +523,14 @@
       }
       last = r; fillBuyer(r);
       document.documentElement.classList.toggle("wb-noprint", r.why === "plan");   /* 只能線上看、不能印（11-24 裁定甲） */
+      document.documentElement.classList.toggle("wb-noprint-tmp", r.why === "tmp");   /* 臨時開通：同樣只能線上看（T-261217-pd5） */
+      tmpBar(r);
       if (CFG().lock) { gate(r); if (r.why === "free") orderCheck(r, my); }
       fixLevels();
       try { document.dispatchEvent(new CustomEvent("wb-ent", { detail: r })); } catch (e) {}
       syncPass(ch, r);
+      var dm = /[?&]cloud=mock(&|$)/.test(location.search) && /[?&]devfull=(kicked|swap)(&|$)/.exec(location.search);   /* 試用：看裝置上限的卡片長怎樣 */
+      if (dm && r.full) devCard({ full: true, why: dm[1], max: 2 });
     });
   }
   window.addEventListener("beforeprint", function () { fillBuyer(last); });
@@ -472,10 +539,10 @@
   window.addEventListener("pageshow", function (e) { if (e.persisted && last && last.slow) run(); });
 
   window.WBEnt = {
-    chapterOf: chapterOf, decide: decide, cleanName: cleanName, maskEmail: maskEmail, lineFor: lineFor, buyUrl: buyUrl,
+    chapterOf: chapterOf, decide: decide, isWbHost: isWbHost, cleanName: cleanName, maskEmail: maskEmail, lineFor: lineFor, buyUrl: buyUrl,
     access: access,
-    canPrint: function (ch) { return access(ch).then(function (r) { return !!r.full && r.why !== "plan"; }); },
-    printDeny: function (ch) { return access(ch).then(function (r) { return r.full && r.why !== "plan" ? "" : r.why === "plan" ? "進階會員可以線上看全部講義；列印、下載 PDF 要單章買斷這一章。單章買斷後可列印。" : "列印要先買這一章（單章買斷）。"; }); },
+    canPrint: function (ch) { return access(ch).then(function (r) { return !!r.full && r.why !== "plan" && r.why !== "tmp"; }); },
+    printDeny: function (ch) { return access(ch).then(function (r) { return r.full && r.why !== "plan" && r.why !== "tmp" ? "" : r.why === "tmp" ? TMP_NP : r.why === "plan" ? "進階會員可以線上看全部講義；列印、下載 PDF 要單章買斷這一章。單章買斷後可列印。" : "列印要先買這一章（單章買斷）。"; }); },
     buyerLine: function (ch) { return access(ch).then(lineFor); },
     refresh: run
   };
