@@ -1,0 +1,81 @@
+/* handout-cow.css：高中講義外觀追加層（2026-11-07 從 theme-cow.css 拆出）
+   錯題本 web 的 theme-cow.css 是國中版，沒有這兩段；高中講義在 theme-cow.css 後面多載這支就補齊。
+   高中站的 theme-cow.css 仍保留同樣兩段（其他章講義與首頁還在用），規則相同，多載不會改變外觀。
+   改這裡的規則時，theme-cow.css 對應段落要一起改。 */
+
+/* ── 首頁的行動鈕（取代原本寫死的深灰／藍紫） ── */
+.cow-btn {
+  display: inline-block; margin: 4px; padding: 10px 22px; border-radius: 999px;
+  font-weight: 700; text-decoration: none;
+  background: var(--cow-wine); color: #fff; border: 2px solid var(--cow-wine);
+}
+.cow-btn:hover { background: var(--cow-wine-d); border-color: var(--cow-wine-d); text-decoration: none; }
+.cow-btn.ghost { background: #fff; color: var(--cow-wine); }
+.cow-btn.ghost:hover { background: var(--cow-pink-soft); }
+
+/* ════════════════════════════════════════════════════════
+   高中講義追加層（handouts/）
+   國中工具地圖沒有的版位：例題卡、類似題、題庫區、詳解卡、教學手冊。
+   只改外觀；拿掉這個檔案講義仍能正常閱讀。
+   ════════════════════════════════════════════════════════ */
+
+/* ── 貼紙感：加粗描邊 + 大圓角 ── */
+.ex, .sim, .qbank, .sol, .story, .hd-hero, .interactive-box,
+.callout, .link, .ask, .think-first {
+  border-radius: var(--radius);
+}
+.ex, .qbank, .sol, .story { border-width: 1.5px; }
+.ex { border-left-width: 6px; }
+.sim { border-left-width: 6px; border-radius: 0 0 var(--radius) var(--radius); }
+.sol { border-left-width: 6px; }
+
+/* ── 主視覺：牛夫子站在標題旁 ── */
+.hd-hero { position: relative; padding-right: 190px; border-width: 1.5px; }
+.hd-hero .hero-cow {
+  position: absolute; right: 16px; bottom: 0; width: 156px; height: auto;
+  margin: 0; filter: drop-shadow(0 6px 10px rgba(92, 34, 43, .12));
+}
+
+/* ── 常見錯誤／陷阱：瞪大眼睛的牛夫子 ── */
+.callout.warn, .pit {
+  background-image: url(mascot/web/cow_float.png);
+  background-repeat: no-repeat;
+  background-position: right 12px top 10px;
+  background-size: 58px auto;
+  padding-right: 78px;
+}
+
+/* ── 破題點：改成粉紅便條 ── */
+.ex-key { border-style: dashed; border-radius: 14px; }
+
+/* ── 膠囊化 ── */
+.ans-btn, .solink, .toc a, .mini-toc a, .jump a, .ch-nav a, .ex-no, .sim-tag, .qno {
+  border-radius: 999px;
+}
+.toc a:hover, .mini-toc a:hover, .jump a:hover { border-color: var(--cow-wine); color: var(--cow-wine); }
+
+/* ── 表格 ── */
+table.kw th, table.fx th, table.tg th { background: var(--cow-pink-soft); color: var(--cow-wine); }
+
+/* ── 圖片區：讓透明底的 SVG 融進米白紙 ── */
+.fig svg { background: #fff; border: 1.5px solid #f4e9e6; border-radius: 16px; }
+.interactive-box { border-width: 2px; border-style: dashed; border-color: var(--cow-pink-line); background: #fffaf6; }
+
+/* ── 詳解本步驟圓標 ── */
+.stepbox .st .n { box-shadow: 0 0 0 2px var(--cow-pink-soft); }
+
+/* ── 頁尾署名 ── */
+.cow-credit { justify-content: center; text-align: left; }
+.cow-credit b { color: var(--cow-wine); }
+
+@media (max-width: 720px) {
+  .hd-hero { padding-right: 26px; padding-bottom: 150px; }
+  .hd-hero .hero-cow { right: 50%; transform: translateX(50%); width: 130px; }
+}
+
+@media print {
+  .hd-hero .hero-cow { display: none; }
+  .hd-hero { padding-right: 26px; }
+  .callout.warn, .pit { background-image: none; padding-right: 18px; }
+  .fig svg { border: none; }
+}

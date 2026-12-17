@@ -1,0 +1,391 @@
+/* ═══════════════════════════════════════════════════════════════════════
+   牛夫子講義・版面系統 v1（2026-11-03，T-261103-02 第三輪；先用在 g11a-ch03）
+   載入順序：style.css → theme-cow.css → handout-pro.css（最後，覆寫前兩者）
+   設計原則：像一本印刷講義，不像網頁卡片。
+     ・不用 emoji 當圖示：純文字小標籤、單色線條 SVG（svg.ic）、版式本身。
+     ・區塊靠「左側細色條＋小標籤」分辨，不用大色塊底、不用大圓角與陰影。
+     ・字級階層固定（見 --fs-*）、間距只用 4／8／16／24／40 五個刻度（--s1～--s5）。
+     ・顏色只用品牌色票；語意色降飽和、和酒紅調和。
+   規格說明見 HANDOUT_SPEC.md §9。
+   ═══════════════════════════════════════════════════════════════════════ */
+
+:root {
+  /* ── 色票（品牌） ── */
+  --pro-wine: #5c222b;        /* 主色：章節、範例、定理 */
+  --pro-wine-2: #7a2e3c;      /* 次深酒紅：連結、強調 */
+  --pro-rose: #e9b9c3;        /* 課本粉（降彩度）：細線、底紋 */
+  --pro-rose-soft: #f8eef0;   /* 極淡粉：標籤底 */
+  --pro-tan: #a8743c;         /* 書皮棕（降彩度）：類題 */
+  --pro-tan-soft: #f6efe6;
+  --pro-ink: #2b2023;         /* 正文 */
+  --pro-ink-2: #5a4a4e;       /* 次要文字 */
+  --pro-ink-3: #8c7c80;       /* 註、出處 */
+  --pro-paper: #fbf7f2;       /* 頁面底 */
+  --pro-sheet: #fffdfa;       /* 版心紙 */
+  --pro-rule: #e7ddd5;        /* 分隔細線 */
+  --pro-rule-2: #d6c8be;
+  /* ── 語意色（降飽和，和酒紅同一個溫度） ── */
+  --pro-def: #56487a;         /* 定義（灰紫；和定理的酒紅、觀念的灰藍分開） */
+  --pro-concept: #4d6680;     /* 觀念、說明（灰藍） */
+  --pro-warn: #9c4a3a;        /* 注意、易錯（磚紅） */
+  --pro-tip: #8a6a2e;         /* 提示、補充（赭） */
+  --pro-ok: #4f6b4a;          /* 大考、正確（灰綠） */
+  /* ── 字 ── */
+  --pro-sans: "Noto Sans TC", "Microsoft JhengHei", "PingFang TC", "Segoe UI", system-ui, sans-serif;
+  --pro-serif: "Noto Serif TC", "Source Han Serif TC", "Songti TC", "PMingLiU", "MingLiU", serif;
+  --fs-ch: 2.1rem;    /* 章名 */
+  --fs-sec: 1.55rem;  /* 節 */
+  --fs-sub: 1.18rem;  /* 小節 */
+  --fs-item: 1.02rem; /* 範例／框標題 */
+  --fs-body: 1.0625rem; /* 正文 17px */
+  --fs-note: .875rem; /* 註、出處 */
+  --fs-tag: .75rem;   /* 小標籤 */
+  --lh-body: 1.85;
+  --measure: 44rem;   /* 版心：正文每行約 40～42 個中文字 */
+  /* ── 間距刻度 ── */
+  --s1: 4px; --s2: 8px; --s3: 16px; --s4: 24px; --s5: 40px;
+  --rail: 3px;        /* 左側色條寬 */
+  --r: 4px;           /* 圓角：只留一點點 */
+}
+
+/* ── 頁面與版心 ── */
+body.pro {
+  background: var(--pro-paper);
+  background-image: none;
+  color: var(--pro-ink);
+  font-family: var(--pro-sans);
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+  -webkit-font-smoothing: antialiased;
+  font-feature-settings: "palt" 0;
+}
+body.pro .wrap { max-width: var(--measure); padding: var(--s4) var(--s3) 96px; }
+body.pro p { margin: 0 0 var(--s3); }
+body.pro b, body.pro strong { color: var(--pro-ink); font-weight: 700; }
+body.pro a { color: var(--pro-wine-2); text-underline-offset: 3px; text-decoration-thickness: 1px; }
+body.pro .katex { font-size: 1.06em; }   /* 和中文同字面高度 */
+body.pro .katex-display { margin: var(--s2) 0 var(--s3); }
+
+/* ── 頁首：細線、無陰影 ── */
+body.pro .topbar { background: rgba(251, 247, 242, .96); border-bottom: 1px solid var(--pro-rule); box-shadow: none; }
+body.pro .topbar-inner { max-width: var(--measure); }
+body.pro .topbar a { font-weight: 600; font-size: .92rem; }
+body.pro .topbar .crumb { font-size: .85rem; color: var(--pro-ink-3); }
+/* 頁首永遠一行（2026-11-05，HANDOUT_SPEC §9-10）：320～1440 不換列、不被切。
+   擠不下時只有麵包屑縮短成「…」；其餘每項不縮、不折行。窄寬度依序收掉：麵包屑與品牌字（≤720）→「展開全部證明」（≤960，handout-layout.css）。 */
+body.pro .topbar-inner { flex-wrap: nowrap; gap: 12px; min-width: 0; }
+body.pro .topbar-inner > * { flex: none; white-space: nowrap; }
+body.pro .topbar .spacer { flex: 1 1 0; min-width: 4px; }
+body.pro .topbar .crumb { display: block; flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 720px) { body.pro .topbar .crumb, body.pro .cow-brand .brand-t { display: none; } }
+@media (max-width: 380px) { body.pro .topbar-inner { gap: 8px; padding-left: 10px; padding-right: 10px; } body.pro .topbar a { font-size: .86rem; } }
+/* 頁面不准被內容撐寬（撐寬時置頂頁首會跟著變寬，右邊的連結跑到畫面外）：寬的公式、表格改成自己左右捲動 */
+html:has(> body.pro), body.pro { overflow-x: clip; }
+body.pro .katex-display, body.pro .fx-scroll, body.pro .kw-scroll { overflow-x: auto; overflow-y: hidden; }
+
+/* ── 章扉：不用粉色漸層卡，像書的章名頁 ── */
+body.pro .hd-hero {
+  position: relative; background: none; border: none; border-radius: 0; box-shadow: none;
+  padding: var(--s5) 0 var(--s4); margin: 0 0 var(--s4);
+  border-bottom: 1px solid var(--pro-rule-2);
+}
+body.pro .hd-hero h1 {
+  font-family: var(--pro-serif); font-size: var(--fs-ch); font-weight: 700; color: var(--pro-wine);
+  letter-spacing: .08em; margin: 0 0 var(--s3); line-height: 1.3;
+}
+body.pro .hd-hero .lead { color: var(--pro-ink-2); font-size: 1rem; line-height: 1.9; max-width: 34rem; }
+body.pro .hd-hero { padding-right: 150px; }
+body.pro .hd-hero .hero-cow { right: 0; bottom: var(--s4); width: 112px; filter: none; opacity: .95; }
+/* theme-cow 的膠囊、圓角圖框、陰影一律收掉 */
+body.pro .toc, body.pro .jump { gap: 0; margin: var(--s3) 0 var(--s4); padding: var(--s2) 0; border-top: 1px solid var(--pro-rule); border-bottom: 1px solid var(--pro-rule); }
+body.pro .toc a, body.pro .jump a {
+  border: none; border-radius: 0; background: none; box-shadow: none; padding: 2px 12px;
+  font-size: .875rem; color: var(--pro-ink-2); border-right: 1px solid var(--pro-rule); text-decoration: none;
+}
+body.pro .toc a:last-child, body.pro .jump a:last-child { border-right: none; }
+body.pro .toc a:hover, body.pro .jump a:hover { color: var(--pro-wine); }
+body.pro .ch-nav a { border-radius: var(--r); box-shadow: none; }
+body.pro .fig svg { background: var(--pro-sheet); border: 1px solid var(--pro-rule); border-radius: 0; }
+body.pro .stepbox .st .n { box-shadow: none; }
+body.pro .callout.warn, body.pro .pit { background-size: 44px auto; background-position: right 12px top 12px; padding-right: 64px; }
+/* 三本的連結：文字按鈕＋細框，不用膠囊與 emoji */
+body.pro .hd-books { gap: var(--s2); margin: var(--s4) 0 0; }
+body.pro .hd-books a {
+  border-radius: var(--r); border: 1px solid var(--pro-rule-2); background: var(--pro-sheet);
+  color: var(--pro-wine); font-weight: 600; font-size: .875rem; padding: 6px 14px; letter-spacing: .02em;
+}
+body.pro .hd-books a:hover { border-color: var(--pro-wine-2); background: #fff; }
+body.pro .hd-books a .bk { font-weight: 700; margin-right: 6px; }
+body.pro .hd-books a .bk-d { color: var(--pro-ink-3); font-weight: 400; }
+
+/* ── 小目錄 ── */
+body.pro .mini-toc { gap: 0; margin: var(--s3) 0 var(--s4); border-top: 1px solid var(--pro-rule); border-bottom: 1px solid var(--pro-rule); padding: var(--s2) 0; }
+body.pro .mini-toc a {
+  border: none; border-radius: 0; background: none; padding: 2px 12px; font-size: .875rem; color: var(--pro-ink-2);
+  border-right: 1px solid var(--pro-rule);
+}
+body.pro .mini-toc a:last-child { border-right: none; }
+body.pro .mini-toc a:hover { color: var(--pro-wine); }
+
+/* ── 字級階層：節、小節 ── */
+body.pro h2.sec2 {
+  display: block; background: none; color: var(--pro-wine); box-shadow: none; border-radius: 0;
+  font-family: var(--pro-serif); font-size: var(--fs-sec); font-weight: 700; letter-spacing: .06em;
+  margin: 72px 0 var(--s4); padding: 0 0 var(--s2); border-bottom: 2px solid var(--pro-wine);
+}
+body.pro h2.sec2 .sec-no {
+  display: block; background: none; padding: 0; border-radius: 0; margin: 0 0 var(--s1);
+  font-family: var(--pro-sans); font-size: var(--fs-tag); font-weight: 700; letter-spacing: .25em; color: var(--pro-ink-3);
+}
+body.pro h3.sub {
+  font-size: var(--fs-sub); font-weight: 700; color: var(--pro-ink); letter-spacing: .03em;
+  margin: var(--s5) 0 var(--s3); padding: 0 0 var(--s1); border-left: none; border-bottom: 1px solid var(--pro-rule);
+}
+body.pro h4, body.pro h4.tip-h { font-size: var(--fs-item); color: var(--pro-ink); margin: var(--s4) 0 var(--s2); }
+
+/* ── 框：一律「左側細色條＋小標籤」，白底不上色 ── */
+body.pro .card,
+body.pro .callout {
+  background: var(--pro-sheet); border: none; border-left: var(--rail) solid var(--pro-concept);
+  border-radius: 0; box-shadow: none; padding: var(--s3) var(--s4); margin: var(--s4) 0;
+}
+body.pro .card { border-left-color: var(--pro-wine); }
+body.pro .callout .co-title, body.pro .card > h3:first-child, body.pro .card > b:first-child {
+  display: flex; align-items: baseline; gap: var(--s2); flex-wrap: wrap;
+  font-size: var(--fs-item); font-weight: 700; color: var(--pro-ink); margin: 0 0 var(--s2);
+}
+/* 框的種類標籤：用 CSS 加在標題前，HTML 不用改 */
+body.pro .callout .co-title::before {
+  content: "說明"; flex: 0 0 auto;
+  font-size: var(--fs-tag); font-weight: 700; letter-spacing: .12em; line-height: 1.6;
+  padding: 0 6px; border: 1px solid currentColor; border-radius: 2px; color: var(--pro-concept);
+}
+body.pro .callout.formula { border-left-color: var(--pro-wine); }
+body.pro .callout.formula .co-title::before { content: "定理・公式"; color: var(--pro-wine); }
+/* 定義卡（2026-11-27 老師裁定：介紹名詞的卡片是「定義」，不標「定理・公式」；HANDOUT_SPEC §9-11） */
+body.pro .callout.def { border-left-color: var(--pro-def); }
+body.pro .callout.def .co-title::before { content: "定義"; color: var(--pro-def); }
+/* 卡片主體是公式、裡面夾一句名詞定義時，句首放的小標 */
+body.pro .def-tag { display: inline-block; font-size: var(--fs-tag); font-weight: 700; letter-spacing: .12em; line-height: 1.6;
+  padding: 0 6px; margin-right: 6px; border: 1px solid currentColor; border-radius: 2px; color: var(--pro-def); vertical-align: 1px; }
+body.pro .callout.idea .co-title::before { content: "觀念"; }
+body.pro .callout.concept .co-title::before { content: "觀念"; }
+body.pro .callout.warn { border-left-color: var(--pro-warn); }
+body.pro .callout.warn .co-title::before { content: "注意"; color: var(--pro-warn); }
+body.pro .callout.tip { border-left-color: var(--pro-tip); }
+body.pro .callout.tip .co-title::before { content: "做法"; color: var(--pro-tip); }
+body.pro .callout.beyond, body.pro .beyond { border-left-color: var(--pro-tip); }
+body.pro .callout.beyond .co-title::before { content: "補充"; color: var(--pro-tip); }
+body.pro .callout.ext { border-left-color: var(--pro-wine-2); }
+body.pro .callout.ext .co-title::before { content: "延伸思考"; color: var(--pro-wine-2); }
+body.pro .ext-tag {
+  display: inline-block; font-size: var(--fs-tag); font-weight: 700; letter-spacing: .12em; line-height: 1.6;
+  padding: 0 6px; margin-right: var(--s2); border: 1px solid var(--pro-wine-2); border-radius: 2px; color: var(--pro-wine-2);
+}
+/* 「詳解本」連結後面的細箭頭（取代 ▶） */
+body.pro .solink::after { content: "›"; margin-left: 6px; font-weight: 400; }
+/* 正文小註標籤（文案規範 §4 的 .lbl-note） */
+body.pro .lbl-note {
+  background: none; border: 1px solid var(--pro-warn); color: var(--pro-warn); border-radius: 2px;
+  font-size: var(--fs-tag); letter-spacing: .12em; padding: 0 5px; margin-right: 6px; font-weight: 700;
+}
+body.pro .note-sm { font-size: var(--fs-note); color: var(--pro-ink-2); line-height: 1.75; }
+body.pro .badge { border-radius: 2px; background: none; border: 1px solid var(--pro-tip); color: var(--pro-tip); font-size: var(--fs-tag); letter-spacing: .1em; padding: 0 6px; }
+/* 資優補充（三層的第三層＝段考滿分，課內）：和「補充／延伸」（.badge.beyond，課綱外）分開——畫面實心酒紅白字，列印酒紅雙框（2026-11-18 老師裁定「標籤樣式也換掉」） */
+body.pro .badge.gift { background: var(--pro-wine); border: 1px solid var(--pro-wine); color: #fff; font-weight: 700; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+@media print { body.pro .badge.gift { background: none; color: var(--pro-wine); border: 3px double var(--pro-wine); } }
+
+/* ── 範例：題號用襯線大字，左側酒紅細條 ── */
+body.pro .ex {
+  background: var(--pro-sheet); border: none; border-left: var(--rail) solid var(--pro-wine);
+  border-radius: 0; box-shadow: none; padding: var(--s3) var(--s4) var(--s3); margin: var(--s5) 0 0;
+}
+body.pro .ex-head { align-items: baseline; gap: var(--s3); color: var(--pro-ink); font-size: var(--fs-item); font-weight: 700; }
+body.pro .ex-no {
+  background: none; border: none; border-radius: 0; padding: 0;
+  font-family: var(--pro-serif); font-size: 1.3rem; font-weight: 700; color: var(--pro-wine); letter-spacing: .08em;
+}
+body.pro .ex-src { font-size: var(--fs-note); color: var(--pro-ink-3); font-weight: 400; }
+body.pro .ex-body { margin: var(--s2) 0 var(--s2); }
+/* 破題點：細虛線上緣＋小標籤，不用綠色底 */
+body.pro .ex-key {
+  background: none; border: none; border-top: 1px dashed var(--pro-rule-2); border-radius: 0;
+  color: var(--pro-ink-2); font-size: .95rem; padding: var(--s2) 0 0; margin: var(--s3) 0 0;
+}
+body.pro .ex-key > b:first-child {
+  font-size: var(--fs-tag); letter-spacing: .12em; padding: 0 6px; margin-right: 6px; border-radius: 2px;
+  border: 1px solid var(--pro-wine-2); color: var(--pro-wine-2);
+}
+
+/* ── 類題：緊接範例，縮排一格、書皮棕細條 ── */
+body.pro .sim {
+  background: var(--pro-sheet); border: none; border-left: var(--rail) solid var(--pro-tan);
+  border-radius: 0; box-shadow: none; margin: 0 0 var(--s4) var(--s4); padding: var(--s3) var(--s4);
+  border-top: 1px solid var(--pro-rule);
+}
+body.pro .sim-head { color: var(--pro-ink); font-size: var(--fs-item); font-weight: 700; gap: var(--s3); flex-wrap: wrap; }
+body.pro .sim-head .sim-tag {
+  background: none; border: none; border-radius: 0; padding: 0;
+  font-family: var(--pro-serif); font-size: 1.12rem; font-weight: 700; color: var(--pro-tan); letter-spacing: .08em;
+}
+body.pro .sim-var { border-radius: 2px; background: none; border: 1px solid var(--pro-rule-2); color: var(--pro-ink-3); }
+
+/* ── 難度：三個小方格（實心＝難度），取代 ★☆ ── */
+body.pro .lv { display: inline-flex; gap: 3px; align-items: center; vertical-align: .1em; margin: 0 2px; }
+body.pro .lv i { display: block; width: 7px; height: 7px; border: 1px solid var(--pro-wine-2); border-radius: 1px; }
+body.pro .lv i.on { background: var(--pro-wine-2); }
+body.pro .stars { color: inherit; letter-spacing: 0; font-size: inherit; }
+
+/* ── 按鈕：方角細框文字按鈕 ── */
+body.pro .ans-btn, body.pro .solink, body.pro a.try {
+  border-radius: var(--r); border: 1px solid var(--pro-rule-2); background: var(--pro-sheet);
+  color: var(--pro-wine); font-weight: 600; font-size: .85rem; padding: 4px 14px; margin: var(--s3) var(--s2) 0 0;
+  text-decoration: none; letter-spacing: .02em;
+}
+body.pro .ans-btn:hover, body.pro .solink:hover, body.pro a.try:hover { border-color: var(--pro-wine-2); background: #fff; }
+body.pro a.try { font-size: var(--fs-tag); padding: 0 8px; margin: 0 0 0 6px; vertical-align: .1em; }
+body.pro .ans-box {
+  background: none; border: none; border-left: 2px solid var(--pro-tan); border-radius: 0;
+  padding: var(--s1) var(--s3); margin-top: var(--s2); font-size: .97rem;
+}
+
+/* ── 進階、難題、大考：題號用方塊數字，不用色塊卡 ── */
+body.pro .qbank { background: none; border: none; box-shadow: none; border-radius: 0; padding: 0; margin: var(--s3) 0; }
+body.pro .qbank .q { border-top: 1px solid var(--pro-rule); padding: var(--s3) 0 var(--s3) var(--s3); border-left: var(--rail) solid var(--pro-concept); margin: 0 0 var(--s2); }
+body.pro .hard .q { border-left-color: var(--pro-wine); }
+body.pro .exam .q { border-left-color: var(--pro-ok); }
+body.pro .qno {
+  background: none; color: var(--pro-concept); border-radius: 0; padding: 0; margin-right: var(--s2);
+  font-family: var(--pro-serif); font-size: 1.1rem; font-weight: 700; letter-spacing: .04em;
+}
+body.pro .hard .qno { background: none; color: var(--pro-wine); }
+body.pro .exam .qno { background: none; color: var(--pro-ok); }
+body.pro .qsrc { font-size: var(--fs-note); color: var(--pro-ink-3); }
+
+/* ── 表格：細線、表頭淡底、無圓角 ── */
+body.pro table.kw, body.pro table.fx { background: var(--pro-sheet); border-collapse: collapse; font-size: .95rem; }
+body.pro table.kw th, body.pro table.fx th { background: var(--pro-rose-soft); color: var(--pro-wine); font-weight: 700; border: 1px solid var(--pro-rule); }
+body.pro table.kw td, body.pro table.fx td { border: 1px solid var(--pro-rule); }
+
+/* ── 互動元件、先猜再拉 ── */
+body.pro .interactive-box { background: var(--pro-sheet); border: 1px dashed var(--pro-rule-2); border-radius: var(--r); box-shadow: none; }
+body.pro .predict { background: none; border: none; border-left: 2px solid var(--pro-tip); border-radius: 0; padding: var(--s1) var(--s3); }
+body.pro .predict .pbtn button { border-radius: var(--r); border-color: var(--pro-rule-2); }
+body.pro .predict .pbtn button.sel { background: var(--pro-tip); border-color: var(--pro-tip); }
+body.pro .predict .pbtn button.right { background: var(--pro-ok); border-color: var(--pro-ok); }
+body.pro .fig { margin: var(--s4) auto; }
+body.pro .fig .caption, body.pro .caption { font-size: var(--fs-note); color: var(--pro-ink-3); }
+
+/* ── 詳解本 ── */
+body.pro .sol { background: var(--pro-sheet); border: none; border-left: var(--rail) solid var(--pro-wine); border-radius: 0; box-shadow: none; padding: var(--s3) var(--s4); margin: var(--s4) 0; }
+body.pro .sol.simu { border-left-color: var(--pro-tan); margin-left: var(--s4); }
+body.pro .sol-h { font-size: var(--fs-item); font-weight: 700; color: var(--pro-ink); border-bottom: 1px solid var(--pro-rule); padding-bottom: var(--s2); margin-bottom: var(--s3); }
+body.pro .sol-h .back a, body.pro .back a {
+  font-size: var(--fs-note); font-weight: 600; color: var(--pro-wine-2); text-decoration: none;
+  border: 1px solid var(--pro-rule-2); border-radius: var(--r); padding: 1px 10px;
+}
+body.pro .stepbox { border: none; background: none; }
+body.pro .st { display: grid; grid-template-columns: 28px 1fr; gap: var(--s2); padding: var(--s2) 0; border-bottom: 1px dotted var(--pro-rule); }
+body.pro .st:last-child { border-bottom: none; }
+body.pro .st .n {
+  width: 22px; height: 22px; border-radius: 50%; border: 1px solid var(--pro-wine); color: var(--pro-wine); background: none;
+  font-size: .78rem; font-weight: 700; display: flex; align-items: center; justify-content: center; margin-top: 4px;
+}
+body.pro .final { background: none; border: none; border-top: 2px solid var(--pro-wine); border-radius: 0; padding: var(--s2) 0 0; margin-top: var(--s3); font-weight: 700; color: var(--pro-wine); }
+body.pro .alt, body.pro .pit { background: none; border: none; border-left: 2px solid var(--pro-concept); border-radius: 0; padding: var(--s1) var(--s3); margin: var(--s3) 0 0; }
+body.pro .pit { border-left-color: var(--pro-warn); }
+
+/* ── 教學手冊 ── */
+body.pro table.tg { background: var(--pro-sheet); }
+body.pro table.tg th { background: var(--pro-rose-soft); color: var(--pro-wine); }
+body.pro .story, body.pro .ask { background: none; border: none; border-left: 2px solid var(--pro-concept); border-radius: 0; box-shadow: none; padding: var(--s1) var(--s3); }
+body.pro .beyond-tag { border-radius: 2px; background: none; border: 1px solid var(--pro-tip); color: var(--pro-tip); }
+
+/* ── 單色線條圖示（取代 emoji）：繼承文字色、1.5px 線寬 ── */
+svg.ic { width: 1em; height: 1em; vertical-align: -.14em; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; flex: 0 0 auto; }
+svg.ic.ic-ok { color: var(--pro-ok); }
+svg.ic.ic-no { color: var(--pro-warn); }
+
+/* ── 頁尾導覽 ── */
+body.pro .ch-nav a { border-radius: var(--r); }
+
+/* ── 章扉：theme-cow 在 ≤720px 把牛夫子改成置中，這裡用同一個斷點，免得 641～720px 壓到文字 ── */
+@media (max-width: 720px) {
+  body.pro .hd-hero { padding-right: 0; padding-bottom: 120px; }
+  body.pro .hd-hero .hero-cow { right: 50%; transform: translateX(50%); bottom: var(--s3); width: 88px; }
+}
+/* ── 手機（375） ── */
+@media (max-width: 640px) {
+  :root { --fs-ch: 1.7rem; --fs-sec: 1.3rem; --fs-sub: 1.08rem; --fs-body: 1rem; }
+  body.pro .wrap { padding: var(--s3) 14px 80px; }
+  body.pro .hd-hero { padding-top: var(--s4); }
+  body.pro .toc a, body.pro .jump a, body.pro .mini-toc a { padding: 2px 8px; }
+  body.pro .callout, body.pro .card, body.pro .ex, body.pro .sim, body.pro .sol { padding: var(--s3) var(--s3); }
+  body.pro .sim, body.pro .sol.simu { margin-left: var(--s2); }
+  body.pro .ex-src { margin-left: 0; flex-basis: 100%; }
+  body.pro h2.sec2 { margin-top: 56px; }
+}
+
+@media print {
+  body.pro { background: #fff; }
+  body.pro .ex > .ex-key { display: none !important; }   /* 2026-11-12 老師確認「破題點不印」：畫面上點開了也不印 */
+  body.pro .pro-ex-key-row { display: none !important; }
+  body.pro h2.sec2 { background: none !important; color: var(--pro-wine); }
+}
+
+/* ── 第四輪（2026-11-03）：提示收合（範例的破題點照常顯示；類題、進階、大考按「看提示」才出現，分兩段） ── */
+body.pro .pro-hint-row { margin: var(--s3) 0 0; }
+body.pro .pro-hint-btn {
+  font: inherit; font-size: .85rem; font-weight: 600; cursor: pointer; letter-spacing: .02em;
+  padding: 4px 14px; border-radius: var(--r); border: 1px dashed var(--pro-wine-2); background: var(--pro-sheet); color: var(--pro-wine-2);
+}
+body.pro .pro-hint-btn:hover { border-style: solid; background: #fff; }
+body.pro .pro-hint { margin: var(--s2) 0 0; padding: var(--s2) 0 0; border-top: 1px dashed var(--pro-rule-2); font-size: .95rem; color: var(--pro-ink-2); }
+body.pro .pro-hint-2 { margin-top: var(--s2); }
+body.pro .pro-hint-tag, body.pro .pro-hint .ex-key-label {
+  display: inline-block; font-size: var(--fs-tag); font-weight: 700; letter-spacing: .12em; line-height: 1.6;
+  padding: 0 6px; margin-right: var(--s2); border: 1px solid var(--pro-wine-2); border-radius: 2px; color: var(--pro-wine-2);
+}
+body.pro .pro-hint .katex-display { margin: var(--s1) 0; }
+body.pro .pro-hint-row { display: inline-block; margin: var(--s3) var(--s2) 0 0; vertical-align: top; }
+body.pro .pro-hint-row + .pro-hint { margin-top: var(--s3); }
+
+/* ── 附錄：證明（2026-11-03 老師裁定「公式和定理性質的證明都收在每章節的最後」；HANDOUT_SPEC §9-9） ── */
+body.pro .callout.proof { border-left-color: var(--pro-ink-3); background: var(--pro-paper); }
+body.pro .callout.proof .co-title::before { content: "證明"; color: var(--pro-ink-2); }
+body.pro .pf-link, body.pro .pf-back {
+  display: inline-block; margin-left: var(--s2); font-size: var(--fs-tag); font-weight: 700; letter-spacing: .08em;
+  color: var(--pro-wine-2); text-decoration: none; border-bottom: 1px solid var(--pro-rose); white-space: nowrap;
+}
+body.pro .pf-link::after { content: " →"; }
+body.pro .pf-back { display: block; width: max-content; margin: var(--s2) 0 0 auto; }
+body.pro .pf-back::before { content: "← "; }
+body.pro .pf-link:hover, body.pro .pf-back:hover { color: var(--pro-wine); border-bottom-color: var(--pro-wine); }
+body.pro #apx { scroll-margin-top: 64px; }
+body.pro .callout.proof, body.pro [id^="f-"] { scroll-margin-top: 72px; }
+@media print { body.pro .pf-back { display: none; } }
+
+/* ── 範例與類題的區隔：方案 C（2026-11-12 老師裁定，取代上面範例／類題的左細條樣式）──
+ * 範例＝卡片：整框酒紅細邊＋左粗條＋淡粉標題列（教練按鈕列併進標題列）；類題＝輕量：無框無底，只留棕色虛線左條，標題改黑體，加「練練看」。
+ * 放在檔尾，才蓋得過上面 640px 以下的 .ex／.sim 內距。 */
+body.pro .ex { --ex-px: var(--s4); border: 1.5px solid var(--pro-wine); border-left: 6px solid var(--pro-wine); border-radius: 6px;
+  padding: 0 var(--ex-px) var(--s3); overflow: hidden; }
+body.pro .ex > .hc-block-bar:first-child { background: var(--pro-rose-soft); margin: 0 calc(-1 * var(--ex-px)); padding: 6px var(--ex-px) 0; }
+body.pro .ex > .ex-head { background: var(--pro-rose-soft); margin: 0 calc(-1 * var(--ex-px)) var(--s2); padding: 8px var(--ex-px); border-bottom: 1px solid var(--pro-rose); }
+body.pro .ex > .hc-block-bar:first-child + .ex-head { padding-top: 2px; }
+body.pro .sim { background: transparent; border: none; border-left: 2px dashed var(--pro-tan); border-radius: 0; box-shadow: none;
+  margin: var(--s2) 0 var(--s4) var(--s4); padding: var(--s3) var(--s4); }
+body.pro .sim-head .sim-tag { font-family: var(--pro-sans); font-size: 1rem; color: #8a5a26; }
+body.pro .ex-practice { font-size: .86rem; font-weight: 400; color: #6e5a4a; }
+@media (max-width: 640px) {
+  body.pro .ex { --ex-px: var(--s3); }
+  body.pro .sim { margin-left: var(--s2); padding: var(--s3); }
+}
+@media print { body.pro .ex { overflow: visible; } }
+
+/* ── 重點框（.callout）編號與項目符號凸排對齊（2026-11-15，T-261115-03 / T-261115-05） ── */
+.callout .co-li { display: flex; align-items: baseline; }
+.callout .co-li.co-sub { padding-left: 1.35em; }
+.callout .co-li > .co-mark { flex: 0 0 auto; white-space: pre; }
+.callout .co-li > .co-txt { display: block; flex: 1 1 0; min-width: 0; }
+.callout br.co-br-hide { display: none; }
